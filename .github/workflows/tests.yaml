@@ -47,6 +47,9 @@ jobs:
     - name: Build devel
       timeout-minutes: 1
       run: TARGET_DIR=$STRIPPED_DIR release/build_stripped.sh
+    - name: Install VA-API libraries for Linux fork CI
+      if: github.repository != 'commaai/openpilot'
+      run: sudo apt-get update -qq && sudo apt-get install -y libva-dev
     - run: ./tools/op.sh setup
     - name: Build openpilot and run checks
       timeout-minutes: 30
@@ -105,6 +108,9 @@ jobs:
     - uses: actions/checkout@v6
       with:
         submodules: true
+    - name: Install VA-API libraries for Linux fork CI
+      if: github.repository != 'commaai/openpilot'
+      run: sudo apt-get update -qq && sudo apt-get install -y libva-dev
     - run: ./tools/op.sh setup
     - name: Build openpilot
       run: scons -j$(nproc)
@@ -128,6 +134,9 @@ jobs:
     - uses: actions/checkout@v6
       with:
         submodules: true
+    - name: Install VA-API libraries for Linux fork CI
+      if: github.repository != 'commaai/openpilot'
+      run: sudo apt-get update -qq && sudo apt-get install -y libva-dev
     - run: ./tools/op.sh setup
     - name: Build openpilot
       run: scons -j$(nproc)
@@ -206,6 +215,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           submodules: true
+      - name: Install VA-API libraries for Linux fork CI
+        if: github.repository != 'commaai/openpilot'
+        run: sudo apt-get update -qq && sudo apt-get install -y libva-dev
       - run: ./tools/op.sh setup
       - name: Build openpilot
         run: scons -j$(nproc)
