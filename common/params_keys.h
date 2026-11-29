@@ -59,6 +59,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"IsEngaged", {PERSISTENT, BOOL}},
     {"IsLdwEnabled", {PERSISTENT, BOOL}},
     {"IsMetric", {PERSISTENT, BOOL}},
+    {"TorqueTuneEnabled", {PERSISTENT | DONT_LOG, BOOL}},
+    {"TorqueTuneOverride", {PERSISTENT | DONT_LOG, JSON}},
     {"IsOffroad", {CLEAR_ON_MANAGER_START, BOOL}},
     {"IsOnroad", {PERSISTENT, BOOL}},
     {"IsRhdDetected", {PERSISTENT, BOOL}},
