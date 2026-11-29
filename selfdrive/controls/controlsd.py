@@ -120,8 +120,14 @@ class Controls:
       if not self.sm['selfdriveState'].enabled and not self.sm['selfdriveState'].active and abs(CS.vEgo) < 0.1:
         target = self._tuned_torque_controller if self._torque_mode_requested else self._stock_torque_controller
         if self.LaC is not target:
-          self.LaC.reset()
-          target.reset()
+          # LatControlTorque inherits a reset() that clears saturation time only.
+          # Reset both PID integrators and the delay/jerk history when changing mode.
+          for controller in (self._stock_torque_controller, self._tuned_torque_controller):
+            controller.reset()
+            controller.pid.reset()
+            controller.lat_accel_request_buffer.clear()
+            controller.lat_accel_request_buffer.extend([0.] * controller.lat_accel_request_buffer_len)
+            controller.jerk_filter.x = 0.0
           self.LaC = target
           cloudlog.info(f"Torque controller switched to {'custom' if self._torque_mode_requested else 'stock'} while parked")
 
