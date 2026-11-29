@@ -250,9 +250,11 @@ class Controls:
         raise ValueError("kdGain out of range")
 
       self._torque_override_values = (lat_accel_factor, friction, max_lat_accel, kp_scale, ki_scale, kd_gain, ff_scale)
-      cloudlog.warning(f"Using torque tune override: latAccelFactor={lat_accel_factor:.3f}, friction={friction:.3f}, "
-                       f"maxLatAccel={max_lat_accel:.3f}, kpScale={kp_scale:.3f}, kiScale={ki_scale:.3f}, "
-                       f"kdGain={kd_gain:.3f}, ffScale={ff_scale:.3f}")
+      cloudlog.warning(
+        f"Using torque tune override: latAccelFactor={lat_accel_factor:.3f}, friction={friction:.3f}, "
+        + f"maxLatAccel={max_lat_accel:.3f}, kpScale={kp_scale:.3f}, kiScale={ki_scale:.3f}, "
+        + f"kdGain={kd_gain:.3f}, ffScale={ff_scale:.3f}"
+      )
     except (KeyError, TypeError, ValueError, json.JSONDecodeError, UnicodeDecodeError):
       cloudlog.exception(f"Invalid {TORQUE_TUNE_OVERRIDE_PARAM}")
 
