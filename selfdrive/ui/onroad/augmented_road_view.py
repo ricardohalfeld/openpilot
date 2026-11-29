@@ -84,10 +84,13 @@ class AugmentedRoadView(CameraView):
     super()._render(rect)
 
     # Draw all UI overlays
-    self.model_renderer.render(self._content_rect)
+    if not self._hud_renderer.tune_panel_open:
+      self.model_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
+    # Keep safety alerts visible above the tuning panel.
     self.alert_renderer.render(self._content_rect)
-    self.driver_state_renderer.render(self._content_rect)
+    if not self._hud_renderer.tune_panel_open:
+      self.driver_state_renderer.render(self._content_rect)
 
     # Custom UI extension point - add custom overlays here
     # Use self._content_rect for positioning within camera bounds
