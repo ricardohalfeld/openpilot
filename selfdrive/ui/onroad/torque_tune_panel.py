@@ -4,12 +4,7 @@ import time
 import pyray as rl
 from functools import partial
 from dataclasses import dataclass
-from openpilot.selfdrive.controls.lib.latcontrol_torque_tuned import (
-  INTERP_SPEEDS as LAT_TORQUE_INTERP_SPEEDS,
-  KD as LAT_TORQUE_KD,
-  KI as LAT_TORQUE_KI,
-  KP_INTERP as LAT_TORQUE_KP_INTERP,
-)
+from openpilot.selfdrive.controls.lib.latcontrol_torque_tuned import KD as LAT_TORQUE_KD
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -365,7 +360,7 @@ class TorqueTunePanel(Widget):
     for idx in range(97):
       theta = 2.0 * math.pi * idx / 96
       rim_points.append(pt(math.cos(theta), min(math.sin(theta), 0.82)))
-    for start, end in zip(rim_points, rim_points[1:]):
+    for start, end in zip(rim_points, rim_points[1:], strict=False):
       rl.draw_line_ex(start, end, max(3.0, r * 0.21), leather_edge)
       rl.draw_line_ex(start, end, max(2.0, r * 0.17), leather)
 
@@ -396,7 +391,7 @@ class TorqueTunePanel(Widget):
     for i in range(33):
       theta = 2 * math.pi * i / 32
       ellipse_points.append(pt(0.29 * math.cos(theta), 0.15 * math.sin(theta)))
-    for p0, p1 in zip(ellipse_points, ellipse_points[1:]):
+    for p0, p1 in zip(ellipse_points, ellipse_points[1:], strict=False):
       rl.draw_line_ex(p0, p1, max(2.0, r * 0.028), silver_edge)
     emblem_width = max(2.0, r * 0.032)
     rl.draw_line_ex(pt(-0.14, -0.12), pt(-0.09, 0.12), emblem_width, silver_edge)
