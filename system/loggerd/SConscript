@@ -8,8 +8,21 @@ src = ['logger.cc', 'zstd_writer.cc', 'video_writer.cc', 'encoder/encoder.cc', '
 if arch != "larch64":
   src += ['encoder/ffmpeg_encoder.cc']
   libs += ['yuv']
+  # The packaged static FFmpeg libraries use VA-API on Linux desktop.
+  # Include the corresponding system libs for loggerd/encoderd linking.
+  if arch == "x86_64":
+    libs += ['va', 'va-drm', 'drm']
 
 if arch == "Darwin":
+  # Static FFmpeg pulls in VideoToolbox/Core* symbols when encoderd is linked.
+  # Keep these flags local to loggerd/encoderd rather than global SCons flags.
+  env = env.Clone()
+  env.Append(LINKFLAGS=[
+    '-framework', 'CoreFoundation',
+    '-framework', 'CoreMedia',
+    '-framework', 'CoreVideo',
+    '-framework', 'VideoToolbox',
+  ])
   # exclude v4l
   del src[src.index('encoder/v4l_encoder.cc')]
 
