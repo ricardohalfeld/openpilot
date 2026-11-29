@@ -62,7 +62,7 @@ def _draw_signed_stack_bar(font, x, y, width, height, title, values, total_value
 
   pos_x = center_x
   neg_x = center_x
-  for label, value, color in values:
+  for _label, value, color in values:
     segment_width = int(round(abs(value) / max_abs * half_width))
     if segment_width <= 0:
       continue
@@ -332,7 +332,8 @@ def ui_thread(addr):
       ("SPEED: " + str(round(sm['carState'].vEgo, 1)) + " m/s", YELLOW),
       ("LONG CONTROL STATE: " + str(sm['controlsState'].longControlState), YELLOW),
       ("LONG MPC SOURCE: " + str(sm['longitudinalPlan'].longitudinalPlanSource), YELLOW),
-      ("ANGLE OFFSET AVG/INST: " + str(round(sm['liveParameters'].angleOffsetAverageDeg, 2)) + " / " + str(round(sm['liveParameters'].angleOffsetDeg, 2)) + " deg", YELLOW),
+      ("ANGLE OFFSET AVG/INST: "
+       f"{sm['liveParameters'].angleOffsetAverageDeg:.2f} / {sm['liveParameters'].angleOffsetDeg:.2f} deg", YELLOW),
       ("STIFFNESS: " + str(round(sm['liveParameters'].stiffnessFactor * 100.0, 2)) + " %", YELLOW),
       ("STEER RATIO: " + str(round(sm['liveParameters'].steerRatio, 2)), YELLOW),
       ("TORQUE PID KP/KI: " + str(round(current_torque_kp, 3)) + " / " + str(round(LAT_TORQUE_KI, 3)), YELLOW),
@@ -341,7 +342,8 @@ def ui_thread(addr):
     if torque_state is not None:
       lines += [
         ("TORQUE PID ERROR: " + str(round(torque_state.error, 3)), YELLOW),
-        ("TORQUE PID P/I/D/F: " + str(round(torque_state.p, 3)) + " / " + str(round(torque_state.i, 3)) + " / " + str(round(torque_state.d, 3)) + " / " + str(round(torque_state.f, 3)), YELLOW),
+        ("TORQUE PID P/I/D/F: "
+         f"{torque_state.p:.3f} / {torque_state.i:.3f} / {torque_state.d:.3f} / {torque_state.f:.3f}", YELLOW),
       ]
 
     _draw_info_lines(font, lines, write_x, write_y, SPACING)
@@ -356,7 +358,9 @@ def ui_thread(addr):
         ("D", float(torque_state.d), BAR_D),
         ("FF", float(torque_state.f), BAR_F),
       ]
-      _draw_signed_stack_bar(font, bar_x, bar_y, bar_width, 20, "PID LAT ACCEL COMPONENTS", pid_values, float(torque_state.p + torque_state.i + torque_state.d + torque_state.f), "m/s^2")
+      accel_total = float(torque_state.p + torque_state.i + torque_state.d + torque_state.f)
+      _draw_signed_stack_bar(font, bar_x, bar_y, bar_width, 20,
+                             "PID LAT ACCEL COMPONENTS", pid_values, accel_total, "m/s^2")
       _draw_signed_total_bar(font, bar_x, bar_y + 82, bar_width, 18, "STEERING TORQUE COMMAND", float(sm['carControl'].actuators.torque), "norm")
 
     rl.end_drawing()
