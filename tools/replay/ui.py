@@ -332,7 +332,7 @@ def ui_thread(addr):
       ("SPEED: " + str(round(sm['carState'].vEgo, 1)) + " m/s", YELLOW),
       ("LONG CONTROL STATE: " + str(sm['controlsState'].longControlState), YELLOW),
       ("LONG MPC SOURCE: " + str(sm['longitudinalPlan'].longitudinalPlanSource), YELLOW),
-      ("ANGLE OFFSET AVG/INST: "
+      ("ANGLE OFFSET AVG/INST: " +
        f"{sm['liveParameters'].angleOffsetAverageDeg:.2f} / {sm['liveParameters'].angleOffsetDeg:.2f} deg", YELLOW),
       ("STIFFNESS: " + str(round(sm['liveParameters'].stiffnessFactor * 100.0, 2)) + " %", YELLOW),
       ("STEER RATIO: " + str(round(sm['liveParameters'].steerRatio, 2)), YELLOW),
@@ -342,7 +342,7 @@ def ui_thread(addr):
     if torque_state is not None:
       lines += [
         ("TORQUE PID ERROR: " + str(round(torque_state.error, 3)), YELLOW),
-        ("TORQUE PID P/I/D/F: "
+        ("TORQUE PID P/I/D/F: " +
          f"{torque_state.p:.3f} / {torque_state.i:.3f} / {torque_state.d:.3f} / {torque_state.f:.3f}", YELLOW),
       ]
 
