@@ -8,6 +8,10 @@ src = ['logger.cc', 'zstd_writer.cc', 'video_writer.cc', 'encoder/encoder.cc', '
 if arch != "larch64":
   src += ['encoder/ffmpeg_encoder.cc']
   libs += ['yuv']
+  # The packaged static FFmpeg libraries use VA-API on Linux desktop.
+  # Include the corresponding system libs for loggerd/encoderd linking.
+  if arch == "x86_64":
+    libs += ['va', 'va-drm']
 
 if arch == "Darwin":
   # exclude v4l
