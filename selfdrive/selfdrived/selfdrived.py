@@ -6,6 +6,7 @@ import threading
 import cereal.messaging as messaging
 
 from cereal import car, log
+from opendbc.car.hyundai.values import CAR as HYUNDAI_CAR
 from msgq.visionipc import VisionIpcClient, VisionStreamType
 
 
@@ -101,6 +102,7 @@ class SelfdriveD:
     if not self.CP.openpilotLongitudinalControl:
       self.params.remove("ExperimentalMode")
 
+    self._creta_button_diag_sequence = 0
     self.CS_prev = car.CarState.new_message()
     self.AM = AlertManager()
     self.events = Events()
@@ -401,9 +403,32 @@ class SelfdriveD:
         self.params.put_nonblocking('LongitudinalPersonality', self.personality)
         self.events.add(EventName.personalityChanged)
 
+  def _record_creta_button_diagnostic(self, CS) -> None:
+    # Non-invasive diagnostic: observe decoded events, without consuming them
+    # or changing the cruise / steering state machines.
+    if self.CP.carFingerprint != HYUNDAI_CAR.HYUNDAI_CRETA_2ND_GEN or not CS.canValid:
+      return
+    for event in CS.buttonEvents:
+      if event.type == ButtonType.mainCruise:
+        button = "CRUISE"
+      elif event.type == ButtonType.lkas:
+        button = "LKAS"
+      else:
+        continue
+      action = "PRESSED" if event.pressed else "RELEASED"
+      self._creta_button_diag_sequence += 1
+      message = f"{self._creta_button_diag_sequence}:{button}:{action}"
+      self.params.put_nonblocking("CretaButtonDiagnostic", message)
+      cloudlog.info(f"Creta steering wheel diagnostic: {button} {action}")
+
   def data_sample(self):
     _car_state = messaging.recv_one(self.car_state_sock)
     CS = _car_state.carState if _car_state else self.CS_prev
+
+    # selfdrived reads carState at 100 Hz. Catch brief events that the
+    # lower-frequency UI might otherwise miss.
+    if _car_state is not None:
+      self._record_creta_button_diagnostic(CS)
 
     self.sm.update(0)
 
