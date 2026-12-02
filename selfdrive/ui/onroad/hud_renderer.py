@@ -1,4 +1,8 @@
 import pyray as rl
+import cereal.messaging as messaging
+from cereal import car
+from opendbc.car.hyundai.values import CAR as HYUNDAI_CAR
+from openpilot.common.swaglog import cloudlog
 from dataclasses import dataclass
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.onroad.exp_button import ExpButton
@@ -79,6 +83,12 @@ class HudRenderer(Widget):
     self.active_marker: str = "ODO"
     self.v_ego_cluster_seen: bool = False
 
+    # Independent observer: retain button edges without modifying controls.
+    self._creta_button_sock = messaging.sub_sock("carState", conflate=False)
+    self._creta_button_name = ""
+    self._creta_button_action = ""
+    self._creta_button_until = 0.0
+
     self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
     self._font_medium: rl.Font = gui_app.font(FontWeight.MEDIUM)
@@ -125,9 +135,43 @@ class HudRenderer(Widget):
     self.speed_source = source
     return v_ego
 
+  def _poll_creta_buttons(self) -> None:
+    # Non-blocking: never wait for a carState message in the UI.
+    cp = ui_state.CP
+    if self._creta_button_sock is None or cp is None or cp.carFingerprint != HYUNDAI_CAR.HYUNDAI_CRETA_2ND_GEN:
+      return
+
+    try:
+      for msg in messaging.drain_sock(self._creta_button_sock):
+        for event in msg.carState.buttonEvents:
+          if event.type == car.CarState.ButtonEvent.Type.mainCruise:
+            name = "CRUISE MAIN"
+          elif event.type == car.CarState.ButtonEvent.Type.lkas:
+            name = "LANE ASSIST"
+          else:
+            continue
+
+          self._creta_button_name = name
+          self._creta_button_action = "PRESSED" if event.pressed else "RELEASED"
+          self._creta_button_until = time.monotonic() + 2.0
+    except Exception:
+      # A diagnostic failure must never crash the driving HUD loop.
+      cloudlog.exception("Creta passive button diagnostics disabled")
+      self._creta_button_sock = None
+
+  def _draw_creta_button_diagnostic(self, rect: rl.Rectangle) -> None:
+    if not self._creta_button_name or time.monotonic() > self._creta_button_until:
+      return
+
+    # Existing, known-working HUD text renderer; no new graphics primitives.
+    label = f"{self._creta_button_name}: {self._creta_button_action}"
+    rl.draw_text_ex(self._font_semi_bold, label,
+                    rl.Vector2(rect.x + 60, rect.y + 275), 34, 0, COLORS.WHITE)
+
   def _update_state(self) -> None:
     """Update HUD state based on car state and controls state."""
     sm = ui_state.sm
+    self._poll_creta_buttons()
     if sm.recv_frame["carState"] < ui_state.started_frame:
       self.is_cruise_set = False
       self.set_speed = SET_SPEED_NA
@@ -184,6 +228,7 @@ class HudRenderer(Widget):
       self._draw_set_speed(rect)
 
     self._draw_current_speed(rect)
+    self._draw_creta_button_diagnostic(rect)
 
     button_x = rect.x + rect.width - UI_CONFIG.border_size - UI_CONFIG.button_size
     button_y = rect.y + UI_CONFIG.border_size
