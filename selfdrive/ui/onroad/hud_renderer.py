@@ -1,10 +1,8 @@
 import time
 import pyray as rl
 from dataclasses import dataclass
-from cereal import car
 from opendbc.car.hyundai.values import CAR as HYUNDAI_CAR
 from openpilot.common.constants import CV
-from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.onroad.exp_button import ExpButton
 from openpilot.selfdrive.ui.onroad.torque_tune_panel import TorqueTunePanel
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
@@ -82,7 +80,8 @@ class HudRenderer(Widget):
     self.speed_source: str = "ODOMETRY"
     self.active_marker: str = "ODO"
     self.v_ego_cluster_seen: bool = False
-    self._button_diag_last_frame: int = -1
+    self._button_diag_last_value = ui_state.params.get("CretaButtonDiagnostic")
+    self._button_diag_button: str = ""
     self._button_diag_action: str = ""
     self._button_diag_until: float = 0.0
 
@@ -145,7 +144,7 @@ class HudRenderer(Widget):
 
     controls_state = sm['controlsState']
     car_state = sm['carState']
-    self._observe_button_diagnostic(sm, car_state)
+    self._observe_button_diagnostic()
 
     v_cruise_cluster = car_state.vCruiseCluster
     self.set_speed = (
@@ -203,38 +202,51 @@ class HudRenderer(Widget):
   def user_interacting(self) -> bool:
     return self._tune_panel.is_open or self._exp_button.is_pressed or self._tune_button.is_pressed
 
-  def _observe_button_diagnostic(self, sm, car_state) -> None:
-    # UI-only observation. Never intercept button events or modify controllers.
+  def _observe_button_diagnostic(self) -> None:
+    # Read only the diagnostic param. The 100 Hz selfdrived path retains
+    # button edges that a normal UI refresh could miss.
     cp = ui_state.CP
     if cp is None or cp.carFingerprint != HYUNDAI_CAR.HYUNDAI_CRETA_2ND_GEN:
       return
-    frame = sm.recv_frame["carState"]
-    if frame == self._button_diag_last_frame or not sm.valid["carState"] or not car_state.canValid:
+    raw = ui_state.params.get("CretaButtonDiagnostic")
+    if raw is None or raw == self._button_diag_last_value:
       return
-    self._button_diag_last_frame = frame
-    for event in car_state.buttonEvents:
-      if event.type != car.CarState.ButtonEvent.Type.mainCruise:
-        continue
-      self._button_diag_action = "PRESSED" if event.pressed else "RELEASED"
+    self._button_diag_last_value = raw
+    try:
+      _, button, action = raw.decode("ascii").split(":")
+    except (ValueError, UnicodeDecodeError):
+      return
+    if button in ("CRUISE", "LKAS") and action in ("PRESSED", "RELEASED"):
+      self._button_diag_button = button
+      self._button_diag_action = action
       self._button_diag_until = time.monotonic() + 2.0
-      cloudlog.info("Creta CRUISE MAIN button: " + self._button_diag_action)
 
   def _draw_button_diagnostic(self, rect: rl.Rectangle) -> None:
-    if not self._button_diag_action or time.monotonic() > self._button_diag_until:
+    if not self._button_diag_button or time.monotonic() > self._button_diag_until:
       return
-    # Keep away from the centered speed readout and other HUD controls.
+
+    # Indicator below MAX speed; overlays never replace safety alerts.
     x, y = rect.x + 58, rect.y + 266
     w, h = 350, 96
     light = rl.Color(244, 244, 244, 255)
     active = rl.Color(128, 216, 166, 255) if self._button_diag_action == "PRESSED" else light
     rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), 0.25, 8, rl.Color(0, 0, 0, 190))
     cx, cy = x + 54, y + 47
-    # Small speedometer symbol representing the Creta cruise-main button.
-    rl.draw_circle_lines(int(cx), int(cy), 27, active)
-    rl.draw_line_ex(rl.Vector2(cx, cy), rl.Vector2(cx + 15, cy - 14), 5, active)
-    rl.draw_circle(int(cx), int(cy), 4, active)
 
-    rl.draw_text_ex(self._font_semi_bold, "CRUISE MAIN", rl.Vector2(x + 101, y + 10), 31, 0, light)
+    if self._button_diag_button == "CRUISE":
+      # Speedometer with pointer: the steering-wheel cruise main symbol.
+      rl.draw_circle_lines(int(cx), int(cy), 27, active)
+      rl.draw_line_ex(rl.Vector2(cx, cy), rl.Vector2(cx + 15, cy - 14), 5, active)
+      rl.draw_circle(int(cx), int(cy), 4, active)
+      label = "CRUISE MAIN"
+    else:
+      # Car between lane markings: the steering-wheel lane assist symbol.
+      rl.draw_line_ex(rl.Vector2(cx - 29, cy - 28), rl.Vector2(cx - 29, cy + 28), 4, active)
+      rl.draw_line_ex(rl.Vector2(cx + 29, cy - 28), rl.Vector2(cx + 29, cy + 28), 4, active)
+      rl.draw_rectangle_rounded(rl.Rectangle(cx - 13, cy - 20, 26, 40), 0.20, 5, active)
+      label = "LANE ASSIST"
+
+    rl.draw_text_ex(self._font_semi_bold, label, rl.Vector2(x + 101, y + 10), 31, 0, light)
     rl.draw_text_ex(self._font_medium, self._button_diag_action, rl.Vector2(x + 101, y + 52), 28, 0, active)
 
   def _draw_set_speed(self, rect: rl.Rectangle) -> None:
