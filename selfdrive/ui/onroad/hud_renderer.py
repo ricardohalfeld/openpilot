@@ -1,6 +1,10 @@
+import time
 import pyray as rl
 from dataclasses import dataclass
+from cereal import car
+from opendbc.car.hyundai.values import CAR as HYUNDAI_CAR
 from openpilot.common.constants import CV
+from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.onroad.exp_button import ExpButton
 from openpilot.selfdrive.ui.onroad.torque_tune_panel import TorqueTunePanel
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
@@ -78,6 +82,9 @@ class HudRenderer(Widget):
     self.speed_source: str = "ODOMETRY"
     self.active_marker: str = "ODO"
     self.v_ego_cluster_seen: bool = False
+    self._button_diag_last_frame: int = -1
+    self._button_diag_action: str = ""
+    self._button_diag_until: float = 0.0
 
     self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
@@ -138,6 +145,7 @@ class HudRenderer(Widget):
 
     controls_state = sm['controlsState']
     car_state = sm['carState']
+    self._observe_button_diagnostic(sm, car_state)
 
     v_cruise_cluster = car_state.vCruiseCluster
     self.set_speed = (
@@ -184,6 +192,7 @@ class HudRenderer(Widget):
       self._draw_set_speed(rect)
 
     self._draw_current_speed(rect)
+    self._draw_button_diagnostic(rect)
 
     button_x = rect.x + rect.width - UI_CONFIG.border_size - UI_CONFIG.button_size
     button_y = rect.y + UI_CONFIG.border_size
@@ -193,6 +202,40 @@ class HudRenderer(Widget):
 
   def user_interacting(self) -> bool:
     return self._tune_panel.is_open or self._exp_button.is_pressed or self._tune_button.is_pressed
+
+  def _observe_button_diagnostic(self, sm, car_state) -> None:
+    # UI-only observation. Never intercept button events or modify controllers.
+    cp = ui_state.CP
+    if cp is None or cp.carFingerprint != HYUNDAI_CAR.HYUNDAI_CRETA_2ND_GEN:
+      return
+    frame = sm.recv_frame["carState"]
+    if frame == self._button_diag_last_frame or not sm.valid["carState"] or not car_state.canValid:
+      return
+    self._button_diag_last_frame = frame
+    for event in car_state.buttonEvents:
+      if event.type != car.CarState.ButtonEvent.Type.mainCruise:
+        continue
+      self._button_diag_action = "PRESSED" if event.pressed else "RELEASED"
+      self._button_diag_until = time.monotonic() + 2.0
+      cloudlog.info("Creta CRUISE MAIN button: " + self._button_diag_action)
+
+  def _draw_button_diagnostic(self, rect: rl.Rectangle) -> None:
+    if not self._button_diag_action or time.monotonic() > self._button_diag_until:
+      return
+    # Keep away from the centered speed readout and other HUD controls.
+    x, y = rect.x + 58, rect.y + 266
+    w, h = 350, 96
+    light = rl.Color(244, 244, 244, 255)
+    active = rl.Color(128, 216, 166, 255) if self._button_diag_action == "PRESSED" else light
+    rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), 0.25, 8, rl.Color(0, 0, 0, 190))
+    cx, cy = x + 54, y + 47
+    # Small speedometer symbol representing the Creta cruise-main button.
+    rl.draw_circle_lines(int(cx), int(cy), 27, active)
+    rl.draw_line_ex(rl.Vector2(cx, cy), rl.Vector2(cx + 15, cy - 14), 5, active)
+    rl.draw_circle(int(cx), int(cy), 4, active)
+
+    rl.draw_text_ex(self._font_semi_bold, "CRUISE MAIN", rl.Vector2(x + 101, y + 10), 31, 0, light)
+    rl.draw_text_ex(self._font_medium, self._button_diag_action, rl.Vector2(x + 101, y + 52), 28, 0, active)
 
   def _draw_set_speed(self, rect: rl.Rectangle) -> None:
     """Draw the MAX speed indicator box."""
